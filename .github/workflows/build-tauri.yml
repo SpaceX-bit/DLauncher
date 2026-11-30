@@ -57,10 +57,7 @@ jobs:
         run: python -m pip install --upgrade pip pyinstaller==6.11.1
 
       - name: Build core (PyInstaller)
-        run: >
-          pyinstaller --noconfirm --onefile --noupx --name dlauncher-core
-          --collect-submodules dlauncher.core --hidden-import dlauncher.api --hidden-import dlauncher.sidecar
-          --exclude-module PySide6 sidecar_main.py
+        run: pyinstaller packaging/core.spec --noconfirm
 
       - name: Smoke test of the core
         run: python packaging/smoke_core.py dist/dlauncher-core.exe
