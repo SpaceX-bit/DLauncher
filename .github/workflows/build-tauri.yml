@@ -158,5 +158,8 @@ jobs:
             if (($buf -join '').Trim()) { $notes = ($buf -join "`n").Trim() }
           }
           Set-Content -Path release-notes.md -Value $notes -Encoding UTF8
-          gh release create "v$env:TAURI_VERSION" "out/DLauncher-3-Installer-$env:TAURI_VERSION.exe" --prerelease --title "DLauncher 3 ($env:TAURI_VERSION)" --notes-file release-notes.md --tar
-          get ${{ github.sha }}
+          $exe = "out/DLauncher-3-Installer-$env:TAURI_VERSION.exe"
+          $tag = "v$env:TAURI_VERSION"
+          $title = "DLauncher 3 ($env:TAURI_VERSION)"
+          gh release create $tag $exe --prerelease --title $title --notes-file release-notes.md
+          
