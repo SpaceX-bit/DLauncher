@@ -5,9 +5,14 @@ name: Build DLauncher 3 (Tauri)
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Выложить установщик на GitHub как Pre-release (v3.x.x), чтобы лаунчер 3.0 обновлялся сам'
+        type: boolean
+        default: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -119,7 +124,39 @@ jobs:
         working-directory: app
         run: npx tauri build
 
+      # Имя без слова "Setup": так старый Qt-лаунчер не принимает этот установщик за своё обновление
+      - name: Name the installer
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path app/src-tauri/tauri.conf.json -Pattern '"version":\s*"([^"]+)"').Matches[0].Groups[1].Value
+          $src = Get-ChildItem app/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item $src.FullName "out/DLauncher-3-Installer-$ver.exe"
+          "TAURI_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-ChildItem out
+
       - uses: actions/upload-artifact@v4
         with:
           name: DLauncher3-windows
-          path: app/src-tauri/target/release/bundle/nsis/*.exe
+          path: out/*.exe
+
+      # Pre-release не становится "Latest", поэтому старый лаунчер (Qt) его не видит, а 3.0 видит
+      - name: Publish pre-release
+        if: ${{ inputs.publish }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Заметки релиза — раздел «Что нового» этой версии из README.md
+          $notes = "Новый интерфейс DLauncher 3."
+          if (Test-Path README.md) {
+            $take = $false; $buf = @()
+            foreach ($l in Get-Content README.md -Encoding UTF8) {
+              if ($l -match '^#{2,3}\s+(\S+)') { $take = ($Matches[1] -eq $env:TAURI_VERSION); continue }
+              if ($take) { $buf += $l }
+            }
+            if (($buf -join '').Trim()) { $notes = ($buf -join "`n").Trim() }
+          }
+          Set-Content -Path release-notes.md -Value $notes -Encoding UTF8
+          gh release create "v$env:TAURI_VERSION" "out/DLauncher-3-Installer-$env:TAURI_VERSION.exe" --prerelease --title "DLauncher 3 ($env:TAURI_VERSION)" --notes-file release-notes.md --tar
+          get ${{ github.sha }}
